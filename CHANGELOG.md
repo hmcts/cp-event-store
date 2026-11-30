@@ -4,6 +4,8 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
 ### [Unreleased]
+
+### [17.104.3] - 2026-11-30
 ### Fixed
 - A stream no longer gets stuck in `stream_buffer` when processing fails after an event's processing has committed,
   for example when the database runs out of connections. The redelivered event used to be ignored as already

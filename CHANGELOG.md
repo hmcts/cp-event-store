@@ -4,6 +4,11 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- A stream no longer gets stuck in `stream_buffer` when processing fails after an event's processing has committed,
+  for example when the database runs out of connections. The redelivered event used to be ignored as already
+  processed, leaving the events after it in the buffer with no `stream_error` and nothing on the DLQ. It now carries
+  on processing the buffered events that follow it.
 
 ## [25.104.8] - 2026-12-01
 ### Security

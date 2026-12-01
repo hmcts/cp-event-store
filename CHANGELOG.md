@@ -5,6 +5,12 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 
 ## [Unreleased]
 
+## [25.104.8] - 2026-12-01
+### Security
+- Updated the parent `maven-framework-parent-pom` to 25.104.5 and `framework` to 25.104.8: guava 33.5.0-jre →
+  33.8.0-jre ([CVE-2026-102554](https://www.cve.org/CVERecord?id=CVE-2026-102554)) and org.json 20251224 →
+  20260814 ([CVE-2026-59171](https://www.cve.org/CVERecord?id=CVE-2026-59171))
+
 ## [25.104.7] - 2026-11-06
 ### Changed
 - Updated the parent `maven-framework-parent-pom` to 25.104.4 and framework to 25.104.7, which move Hibernate ORM

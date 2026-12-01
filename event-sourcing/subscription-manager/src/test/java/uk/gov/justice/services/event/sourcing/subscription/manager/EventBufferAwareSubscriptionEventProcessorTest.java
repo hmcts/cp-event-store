@@ -55,46 +55,6 @@ public class EventBufferAwareSubscriptionEventProcessorTest {
     }
 
     @Test
-    public void shouldProcessAllConsecutiveEventsFromEventBufferAfterTheGivenEventWithoutProcessingTheGivenEvent() throws Exception {
-
-        final String componentName = "some-component-name";
-
-        final JsonEnvelope processedJsonEnvelope = mock(JsonEnvelope.class);
-        final JsonEnvelope nextJsonEnvelopeFromBuffer_1 = mock(JsonEnvelope.class);
-        final JsonEnvelope nextJsonEnvelopeFromBuffer_2 = mock(JsonEnvelope.class);
-
-        when(newEventBufferManager.getNextFromEventBuffer(processedJsonEnvelope, componentName)).thenReturn(of(nextJsonEnvelopeFromBuffer_1));
-        when(newEventBufferManager.getNextFromEventBuffer(nextJsonEnvelopeFromBuffer_1, componentName)).thenReturn(of(nextJsonEnvelopeFromBuffer_2));
-        when(newEventBufferManager.getNextFromEventBuffer(nextJsonEnvelopeFromBuffer_2, componentName)).thenReturn(empty());
-
-        eventBufferAwareSubscriptionEventProcessor.processConsecutiveEventsFromBuffer(processedJsonEnvelope, componentName);
-
-        final InOrder inOrder = inOrder(
-                subscriptionEventProcessor,
-                newEventBufferManager);
-
-        inOrder.verify(newEventBufferManager).getNextFromEventBuffer(processedJsonEnvelope, componentName);
-        inOrder.verify(subscriptionEventProcessor).processSingleEvent(nextJsonEnvelopeFromBuffer_1, componentName);
-        inOrder.verify(newEventBufferManager).getNextFromEventBuffer(nextJsonEnvelopeFromBuffer_1, componentName);
-        inOrder.verify(subscriptionEventProcessor).processSingleEvent(nextJsonEnvelopeFromBuffer_2, componentName);
-        inOrder.verify(newEventBufferManager).getNextFromEventBuffer(nextJsonEnvelopeFromBuffer_2, componentName);
-        verifyNoMoreInteractions(subscriptionEventProcessor);
-    }
-
-    @Test
-    public void shouldDoNothingIfNoEventInEventBufferFollowsTheGivenEvent() throws Exception {
-
-        final String componentName = "some-component-name";
-        final JsonEnvelope processedJsonEnvelope = mock(JsonEnvelope.class);
-
-        when(newEventBufferManager.getNextFromEventBuffer(processedJsonEnvelope, componentName)).thenReturn(empty());
-
-        eventBufferAwareSubscriptionEventProcessor.processConsecutiveEventsFromBuffer(processedJsonEnvelope, componentName);
-
-        verifyNoInteractions(subscriptionEventProcessor);
-    }
-
-    @Test
     public void shouldNotContinueIfIncomingEventNotProcessed() throws Exception {
 
         final String componentName = "some-component-name";

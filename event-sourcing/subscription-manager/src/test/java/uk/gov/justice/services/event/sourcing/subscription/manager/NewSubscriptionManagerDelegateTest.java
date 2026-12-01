@@ -3,6 +3,7 @@ package uk.gov.justice.services.event.sourcing.subscription.manager;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.justice.services.event.sourcing.subscription.manager.EventOrderingStatus.EVENT_ALREADY_PROCESSED;
 import static uk.gov.justice.services.event.sourcing.subscription.manager.EventOrderingStatus.EVENT_CORRECTLY_ORDERED;
@@ -71,11 +72,11 @@ public class NewSubscriptionManagerDelegateTest {
 
         verify(eventSourceNameCalculator).getSource(incomingJsonEnvelope);
         verify(micrometerMetricsCounters).incrementEventsReceivedCount(source,componentName);
-        verify(eventBufferAwareSubscriptionEventProcessor, never()).process(incomingJsonEnvelope, componentName);
+        verifyNoInteractions(eventBufferAwareSubscriptionEventProcessor);
     }
 
     @Test
-    public void shouldHandleStreamStatusUpdatesAndDoNothingElseIfEventAlreadyProcessed() throws Exception {
+    public void shouldHandleStreamStatusUpdatesAndProcessAnyBufferedEventsThatFollowItIfEventAlreadyProcessed() throws Exception {
 
         final JsonEnvelope incomingJsonEnvelope = mock(JsonEnvelope.class);
         final String componentName = "some-component-name";
@@ -90,6 +91,7 @@ public class NewSubscriptionManagerDelegateTest {
 
         verify(eventSourceNameCalculator).getSource(incomingJsonEnvelope);
         verify(micrometerMetricsCounters).incrementEventsReceivedCount(source,componentName);
+        verify(eventBufferAwareSubscriptionEventProcessor).processConsecutiveEventsFromBuffer(incomingJsonEnvelope, componentName);
         verify(eventBufferAwareSubscriptionEventProcessor, never()).process(incomingJsonEnvelope, componentName);
     }
 }

@@ -4,6 +4,14 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
 ### [Unreleased]
+### Fixed
+- Draining `stream_buffer` now always starts from the stream's committed position in `stream_status`, not from the
+  event that triggered it ([PEG-3274](https://hmcts.atlassian.net/browse/PEG-3274)):
+  - a drain that is interrupted part way (for example by the 5 minute transaction timeout, a failure on one event or a
+    restart) carries on from where the stream got to when an event is redelivered, instead of stopping straight away
+    and leaving the stream stuck again;
+  - stale `stream_buffer` rows at or below the stream's position are never walked;
+  - the drain stops, and logs a warning, if the stream does not move on, so it can never loop.
 
 ### [17.104.3] - 2026-11-30
 ### Fixed

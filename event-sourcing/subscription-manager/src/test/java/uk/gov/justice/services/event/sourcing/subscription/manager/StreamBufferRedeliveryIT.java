@@ -1,12 +1,18 @@
 package uk.gov.justice.services.event.sourcing.subscription.manager;
 
 import static java.util.UUID.randomUUID;
+import static java.util.stream.Collectors.toList;
+import static java.util.stream.LongStream.rangeClosed;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.justice.services.messaging.JsonEnvelope.envelopeFrom;
 import static uk.gov.justice.services.messaging.JsonEnvelope.metadataBuilder;
@@ -90,6 +96,7 @@ public class StreamBufferRedeliveryIT {
 
     private NewStreamStatusRepository newStreamStatusRepository;
     private NewEventBufferRepository newEventBufferRepository;
+    private BufferedEventFactory bufferedEventFactory;
     private NewSubscriptionManagerDelegate newSubscriptionManagerDelegate;
 
     private final List<Long> handledPositions = new ArrayList<>();
@@ -123,12 +130,13 @@ public class StreamBufferRedeliveryIT {
         newEventBufferRepository = new NewEventBufferRepository();
         setField(newEventBufferRepository, "viewStoreJdbcDataSourceProvider", viewStoreJdbcDataSourceProvider);
 
-        final BufferedEventFactory bufferedEventFactory = new BufferedEventFactory();
+        bufferedEventFactory = new BufferedEventFactory();
         setField(bufferedEventFactory, "jsonObjectEnvelopeConverter", jsonObjectEnvelopeConverter);
         setField(bufferedEventFactory, "eventSourceNameCalculator", eventSourceNameCalculator);
 
         final NewEventBufferManager newEventBufferManager = new NewEventBufferManager();
         setField(newEventBufferManager, "newEventBufferRepository", newEventBufferRepository);
+        setField(newEventBufferManager, "newStreamStatusRepository", newStreamStatusRepository);
         setField(newEventBufferManager, "jsonObjectEnvelopeConverter", jsonObjectEnvelopeConverter);
         setField(newEventBufferManager, "bufferedEventFactory", bufferedEventFactory);
         setField(newEventBufferManager, "clock", clock);
@@ -165,6 +173,7 @@ public class StreamBufferRedeliveryIT {
         final EventBufferAwareSubscriptionEventProcessor eventBufferAwareSubscriptionEventProcessor = new EventBufferAwareSubscriptionEventProcessor();
         setField(eventBufferAwareSubscriptionEventProcessor, "newEventBufferManager", newEventBufferManager);
         setField(eventBufferAwareSubscriptionEventProcessor, "subscriptionEventProcessor", subscriptionEventProcessor);
+        setField(eventBufferAwareSubscriptionEventProcessor, "logger", logger);
 
         newSubscriptionManagerDelegate = new NewSubscriptionManagerDelegate();
         setField(newSubscriptionManagerDelegate, "eventBufferAwareSubscriptionEventProcessor", eventBufferAwareSubscriptionEventProcessor);
@@ -233,6 +242,93 @@ public class StreamBufferRedeliveryIT {
         assertThat(streamPosition(streamId), is(2L));
     }
 
+    @Test
+    public void shouldCarryOnFromWhereTheStreamGotToWhenEventIsRedeliveredAfterTheBufferDrainFailedPartWay() {
+
+        final UUID streamId = randomUUID();
+        final JsonEnvelope firstEvent = eventAt(streamId, 1L);
+
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 2L), COMPONENT);
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 3L), COMPONENT);
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 4L), COMPONENT);
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 5L), COMPONENT);
+
+        failHandlerOnceAt(4L);
+        assertThrows(StreamProcessingException.class, () -> newSubscriptionManagerDelegate.process(firstEvent, COMPONENT));
+
+        assertThat(handledPositions, contains(1L, 2L, 3L));
+        assertThat(streamPosition(streamId), is(3L));
+
+        newSubscriptionManagerDelegate.process(firstEvent, COMPONENT);
+
+        assertThat(handledPositions, contains(1L, 2L, 3L, 4L, 5L));
+        assertThat(streamPosition(streamId), is(5L));
+        assertThat(bufferedEventAt(streamId, 4L).isPresent(), is(false));
+        assertThat(bufferedEventAt(streamId, 5L).isPresent(), is(false));
+        verify(logger, never()).warn(anyString());
+    }
+
+    @Test
+    public void shouldIgnoreStaleBufferedEventsAtOrBelowTheStreamPositionAndProcessTheEventsThatFollowTheStreamPosition() {
+
+        final UUID streamId = randomUUID();
+        final JsonEnvelope firstEvent = eventAt(streamId, 1L);
+
+        newSubscriptionManagerDelegate.process(firstEvent, COMPONENT);
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 2L), COMPONENT);
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 3L), COMPONENT);
+        insertIntoStreamBufferDirectly(eventAt(streamId, 2L));
+        insertIntoStreamBufferDirectly(eventAt(streamId, 4L));
+        insertIntoStreamBufferDirectly(eventAt(streamId, 5L));
+        handledPositions.clear();
+
+        newSubscriptionManagerDelegate.process(firstEvent, COMPONENT);
+
+        assertThat(handledPositions, contains(4L, 5L));
+        assertThat(streamPosition(streamId), is(5L));
+        assertThat(bufferedEventAt(streamId, 4L).isPresent(), is(false));
+        assertThat(bufferedEventAt(streamId, 5L).isPresent(), is(false));
+        verify(logger, never()).warn(anyString());
+    }
+
+    @Test
+    public void shouldLeaveBufferedEventsWaitingBehindAMissingEventUntouchedWhenAnEventIsRedelivered() {
+
+        final UUID streamId = randomUUID();
+        final JsonEnvelope firstEvent = eventAt(streamId, 1L);
+
+        newSubscriptionManagerDelegate.process(firstEvent, COMPONENT);
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 3L), COMPONENT);
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 4L), COMPONENT);
+
+        newSubscriptionManagerDelegate.process(firstEvent, COMPONENT);
+
+        assertThat(handledPositions, contains(1L));
+        assertThat(streamPosition(streamId), is(1L));
+        assertThat(bufferedEventAt(streamId, 3L).isPresent(), is(true));
+        assertThat(bufferedEventAt(streamId, 4L).isPresent(), is(true));
+    }
+
+    @Test
+    public void shouldProcessALongRunOfBufferedEventsInOrderWhenTheMissingEventArrives() {
+
+        final UUID streamId = randomUUID();
+        final long lastPosition = 500L;
+
+        rangeClosed(2L, lastPosition)
+                .mapToObj(position -> eventAt(streamId, position))
+                .forEach(bufferedEvent -> newSubscriptionManagerDelegate.process(bufferedEvent, COMPONENT));
+
+        assertThat(handledPositions, is(empty()));
+
+        newSubscriptionManagerDelegate.process(eventAt(streamId, 1L), COMPONENT);
+
+        final List<Long> allPositions = rangeClosed(1L, lastPosition).boxed().collect(toList());
+        assertThat(handledPositions, is(allPositions));
+        assertThat(streamPosition(streamId), is(lastPosition));
+        assertThat(bufferedEventAt(streamId, lastPosition).isPresent(), is(false));
+    }
+
     private Optional<JsonEnvelope> handle(final InterceptorContext interceptorContext) {
         final JsonEnvelope inputEnvelope = interceptorContext.inputEnvelope();
         final long position = inputEnvelope.metadata().position().orElseThrow();
@@ -254,6 +350,11 @@ public class StreamBufferRedeliveryIT {
         final Optional<StreamStatus> streamStatus = newStreamStatusRepository.find(streamId, SOURCE, COMPONENT);
         final StreamStatus foundStreamStatus = streamStatus.orElseThrow();
         return foundStreamStatus.position();
+    }
+
+    private void insertIntoStreamBufferDirectly(final JsonEnvelope jsonEnvelope) {
+        final EventBufferEvent eventBufferEvent = bufferedEventFactory.createFrom(jsonEnvelope, COMPONENT, new UtcClock().now());
+        newEventBufferRepository.insert(eventBufferEvent);
     }
 
     private Optional<EventBufferEvent> bufferedEventAt(final UUID streamId, final long position) {

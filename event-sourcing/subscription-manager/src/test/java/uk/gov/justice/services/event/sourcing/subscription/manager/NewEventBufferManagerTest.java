@@ -127,6 +127,25 @@ public class NewEventBufferManagerTest {
     }
 
     @Test
+    public void shouldReturnEmptyWithoutLookingInTheEventBufferIfTheStreamHasARecordedStreamError() throws Exception {
+
+        final UUID streamId = randomUUID();
+        final JsonEnvelope redeliveredJsonEnvelope = mock(JsonEnvelope.class);
+        final Metadata metadata = mock(Metadata.class);
+        final StreamStatus streamStatusWithError = new StreamStatus(streamId, 23L, SOURCE, COMPONENT_NAME, of(randomUUID()), of(24L), new UtcClock().now(), 30L, false);
+
+        when(redeliveredJsonEnvelope.metadata()).thenReturn(metadata);
+        when(metadata.streamId()).thenReturn(of(streamId));
+        when(eventSourceNameCalculator.getSource(redeliveredJsonEnvelope)).thenReturn(SOURCE);
+        when(newStreamStatusRepository.find(streamId, SOURCE, COMPONENT_NAME)).thenReturn(of(streamStatusWithError));
+
+        final Optional<JsonEnvelope> nextFromEventBuffer = newEventBufferManager.getNextUnprocessedFromEventBuffer(redeliveredJsonEnvelope, COMPONENT_NAME);
+
+        assertThat(nextFromEventBuffer, is(empty()));
+        verifyNoInteractions(newEventBufferRepository);
+    }
+
+    @Test
     public void shouldThrowMissingStreamIdExceptionIfNoStreamIdFoundInEventWhenGettingNextFromEventBuffer() throws Exception {
 
         final String eventName = "some-event-name";

@@ -1,6 +1,7 @@
 package uk.gov.justice.services.event.sourcing.subscription.manager;
 
 import static java.lang.String.format;
+import static javax.transaction.Transactional.TxType.NOT_SUPPORTED;
 
 import uk.gov.justice.services.event.sourcing.subscription.error.MissingPositionInStreamException;
 import uk.gov.justice.services.messaging.JsonEnvelope;
@@ -10,9 +11,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 import javax.inject.Inject;
+import javax.transaction.Transactional;
 
 import org.slf4j.Logger;
 
+/**
+ * Runs outside the JMS delivery's transaction, like each event's own processing in {@link SubscriptionEventProcessor}.
+ * The buffer lookups therefore never touch the delivery's transaction: if that transaction times out part way through a
+ * long drain, the drain carries on to the end instead of failing at its next lookup, and the delivery does not hold a
+ * second database connection for the length of the drain. On the class, not the methods, because {@link #process}
+ * calls {@link #processConsecutiveEventsFromBuffer} directly, where a method annotation would not be applied.
+ */
+@Transactional(NOT_SUPPORTED)
 public class EventBufferAwareSubscriptionEventProcessor {
 
     private static final long NO_POSITION_TRIED = 0L;

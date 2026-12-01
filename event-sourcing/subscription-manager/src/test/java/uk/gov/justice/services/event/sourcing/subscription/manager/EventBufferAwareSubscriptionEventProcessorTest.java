@@ -3,6 +3,7 @@ package uk.gov.justice.services.event.sourcing.subscription.manager;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static java.util.UUID.fromString;
+import static javax.transaction.Transactional.TxType.NOT_SUPPORTED;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,6 +20,8 @@ import uk.gov.justice.services.messaging.JsonEnvelope;
 import uk.gov.justice.services.messaging.Metadata;
 
 import java.util.UUID;
+
+import javax.transaction.Transactional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -200,6 +203,14 @@ public class EventBufferAwareSubscriptionEventProcessorTest {
 
         assertThat(missingPositionInStreamException.getMessage(), is("No position found in buffered event. name 'some-event-name', eventId 'e0c3a8f5-6d1b-4c57-9a3e-0f2f3a4b5c6d'"));
         verifyNoInteractions(subscriptionEventProcessor);
+    }
+
+    @Test
+    public void shouldRunOutsideTheJmsDeliveryTransactionSoATimedOutDeliveryDoesNotStopTheDrain() throws Exception {
+
+        final Transactional transactional = EventBufferAwareSubscriptionEventProcessor.class.getAnnotation(Transactional.class);
+
+        assertThat(transactional.value(), is(NOT_SUPPORTED));
     }
 
     private JsonEnvelope bufferedEventAt(final long position) {

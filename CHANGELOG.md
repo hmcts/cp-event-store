@@ -11,7 +11,11 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
     restart) carries on from where the stream got to when an event is redelivered, instead of stopping straight away
     and leaving the stream stuck again;
   - stale `stream_buffer` rows at or below the stream's position are never walked;
-  - the drain stops, and logs a warning, if the stream does not move on, so it can never loop.
+  - the drain stops, and logs a warning, if the stream does not move on, so it can never loop;
+  - while the stream has a recorded `stream_error`, a redelivered or replayed older event no longer retries the failed
+    buffered event (which used to fail that older delivery too); the drain carries on once the error is fixed;
+  - the drain runs outside the JMS delivery's transaction, so if that transaction times out part way through a long
+    drain, the drain still finishes instead of failing at its next buffer lookup.
 
 ### [17.104.3] - 2026-11-30
 ### Fixed

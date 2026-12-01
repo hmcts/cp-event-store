@@ -43,6 +43,10 @@ public class NewEventBufferManager {
      * event's stream. The lookup starts from the committed position in stream_status, not from the given event, so
      * buffered events at or below that position are never picked up and an interrupted drain carries on from where
      * the stream actually got to.
+     *
+     * Returns nothing while the stream has a recorded stream_error: the event waiting at the next position is the one
+     * that failed, and retrying it is left to the stream error being fixed, rather than to whichever unrelated old
+     * event happens to be redelivered.
      */
     public Optional<JsonEnvelope> getNextUnprocessedFromEventBuffer(
             final JsonEnvelope jsonEnvelope,
@@ -57,7 +61,14 @@ public class NewEventBufferManager {
 
         final Optional<StreamStatus> streamStatus = newStreamStatusRepository.find(streamId, source, componentName);
 
-        return streamStatus.flatMap(foundStreamStatus -> eventFollowing(foundStreamStatus, componentName));
+        return streamStatus
+                .filter(this::hasNoStreamError)
+                .flatMap(streamStatusWithoutError -> eventFollowing(streamStatusWithoutError, componentName));
+    }
+
+    private boolean hasNoStreamError(final StreamStatus streamStatus) {
+        final Optional<UUID> streamErrorId = streamStatus.streamErrorId();
+        return streamErrorId.isEmpty();
     }
 
     private Optional<JsonEnvelope> eventFollowing(final StreamStatus streamStatus, final String componentName) {

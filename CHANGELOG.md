@@ -4,6 +4,8 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
 ### [Unreleased]
+
+### [17.104.4-M1] - 2026-12-02
 ### Fixed
 - Draining `stream_buffer` now always starts from the stream's committed position in `stream_status`, not from the
   event that triggered it ([PEG-3274](https://hmcts.atlassian.net/browse/PEG-3274)):

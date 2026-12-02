@@ -3,18 +3,28 @@ All notable changes to this project will be documented in this file, which follo
 on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
-### Fixed
-- A stream no longer gets stuck in `stream_buffer` when processing fails after an event's processing has committed,
-  for example when the database runs out of connections. The redelivered event used to be ignored as already
-  processed, leaving the events after it in the buffer with no `stream_error` and nothing on the DLQ. It now carries
-  on processing the buffered events that follow it.
-
 ## [25.104.8] - 2026-12-01
 ### Security
 - Updated the parent `maven-framework-parent-pom` to 25.104.5 and `framework` to 25.104.8: guava 33.5.0-jre →
   33.8.0-jre ([CVE-2026-102554](https://www.cve.org/CVERecord?id=CVE-2026-102554)) and org.json 20251224 →
   20260814 ([CVE-2026-59171](https://www.cve.org/CVERecord?id=CVE-2026-59171))
+
+### Fixed
+- Draining `stream_buffer` now always starts from the stream's committed position in `stream_status`, not from the
+  event that triggered it ([PEG-3274](https://hmcts.atlassian.net/browse/PEG-3274)):
+  - a drain that is interrupted part way (for example by the 5 minute transaction timeout, a failure on one event or a
+    restart) carries on from where the stream got to when an event is redelivered, instead of stopping straight away
+    and leaving the stream stuck again;
+  - stale `stream_buffer` rows at or below the stream's position are never walked;
+  - the drain stops, and logs a warning, if the stream does not move on, so it can never loop;
+  - while the stream has a recorded `stream_error`, a redelivered or replayed older event no longer retries the failed
+    buffered event (which used to fail that older delivery too); the drain carries on once the error is fixed;
+  - the drain runs outside the JMS delivery's transaction, so if that transaction times out part way through a long
+    drain, the drain still finishes instead of failing at its next buffer lookup.
+- A stream no longer gets stuck in `stream_buffer` when processing fails after an event's processing has committed,
+  for example when the database runs out of connections. The redelivered event used to be ignored as already
+  processed, leaving the events after it in the buffer with no `stream_error` and nothing on the DLQ. It now carries
+  on processing the buffered events that follow it.
 
 ## [25.104.7] - 2026-11-06
 ### Changed

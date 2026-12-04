@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file, which follo
 on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
-## [25.104.8] - 2026-12-01
+## [25.104.8-M1] - 2026-12-04
 ### Security
 - Updated the parent `maven-framework-parent-pom` to 25.104.5 and `framework` to 25.104.8: guava 33.5.0-jre →
   33.8.0-jre ([CVE-2026-102554](https://www.cve.org/CVERecord?id=CVE-2026-102554)) and org.json 20251224 →

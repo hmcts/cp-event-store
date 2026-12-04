@@ -1,7 +1,5 @@
 package uk.gov.justice.services.event.sourcing.subscription.manager;
 
-import static uk.gov.justice.services.event.sourcing.subscription.manager.EventOrderingStatus.EVENT_CORRECTLY_ORDERED;
-
 import uk.gov.justice.services.eventsourcing.util.messaging.EventSourceNameCalculator;
 import uk.gov.justice.services.messaging.JsonEnvelope;
 import uk.gov.justice.services.metrics.micrometer.counters.MicrometerMetricsCounters;
@@ -32,8 +30,12 @@ public class NewSubscriptionManagerDelegate {
                 incomingJsonEnvelope,
                 componentName);
 
-        if (eventOrderingStatus == EVENT_CORRECTLY_ORDERED) {
-            eventBufferAwareSubscriptionEventProcessor.process(incomingJsonEnvelope, componentName);
+        switch (eventOrderingStatus) {
+            case EVENT_CORRECTLY_ORDERED -> eventBufferAwareSubscriptionEventProcessor.process(incomingJsonEnvelope, componentName);
+            case EVENT_ALREADY_PROCESSED -> eventBufferAwareSubscriptionEventProcessor.processConsecutiveEventsFromBuffer(incomingJsonEnvelope, componentName);
+            case EVENT_OUT_OF_ORDER -> {
+                // already added to the event buffer by the StreamStatusService; processed once the gap before it is filled
+            }
         }
     }
 }

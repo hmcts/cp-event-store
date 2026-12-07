@@ -12,7 +12,7 @@
 
     <groupId>uk.gov.justice.event-store</groupId>
     <artifactId>event-store</artifactId>
-    <version>25.104.8-M2-SNAPSHOT</version>
+    <version>25.104.8-PEG-3740</version>
     <packaging>pom</packaging>
 
     <name>Event Store</name>
@@ -42,7 +42,7 @@
 
     <properties>
         <cpp.repo.name>event-store</cpp.repo.name>
-        <framework.version>25.104.8</framework.version>
+        <framework.version>25.104.11-PEG-3740</framework.version>
         <!--
             jakarta.xml.bind-api.raml.version (2.3.2) now comes from
             maven-framework-parent-pom and must NOT be re-pinned here — a local copy

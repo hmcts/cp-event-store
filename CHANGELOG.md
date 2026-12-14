@@ -5,7 +5,7 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 
 ### [Unreleased]
 
-### [17.104.4-M1] - 2026-12-02
+### [17.104.4] - 2026-12-14
 ### Fixed
 - Draining `stream_buffer` now always starts from the stream's committed position in `stream_status`, not from the
   event that triggered it ([PEG-3274](https://hmcts.atlassian.net/browse/PEG-3274)):
@@ -18,9 +18,6 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
     buffered event (which used to fail that older delivery too); the drain carries on once the error is fixed;
   - the drain runs outside the JMS delivery's transaction, so if that transaction times out part way through a long
     drain, the drain still finishes instead of failing at its next buffer lookup.
-
-### [17.104.3] - 2026-11-30
-### Fixed
 - A stream no longer gets stuck in `stream_buffer` when processing fails after an event's processing has committed,
   for example when the database runs out of connections. The redelivered event used to be ignored as already
   processed, leaving the events after it in the buffer with no `stream_error` and nothing on the DLQ. It now carries

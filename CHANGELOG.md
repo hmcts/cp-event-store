@@ -3,11 +3,18 @@ All notable changes to this project will be documented in this file, which follo
 on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
-## [25.104.8-M1] - 2026-12-04
+## [Unreleased]
+
+## [25.104.8] - 2026-12-14
 ### Security
-- Updated the parent `maven-framework-parent-pom` to 25.104.5 and `framework` to 25.104.8: guava 33.5.0-jre →
+- Updated the parent `maven-framework-parent-pom` to 25.104.6 and `framework` to 25.104.9: guava 33.5.0-jre →
   33.8.0-jre ([CVE-2026-102554](https://www.cve.org/CVERecord?id=CVE-2026-102554)) and org.json 20251224 →
   20260814 ([CVE-2026-59171](https://www.cve.org/CVERecord?id=CVE-2026-59171))
+
+### Changed
+- `framework` 25.104.9 can export Micrometer metrics over OTLP to an OpenTelemetry collector, off by default
+  ([PEG-3740](https://hmcts.atlassian.net/browse/PEG-3740)), and `maven-framework-parent-pom` 25.104.6 moves to
+  `maven-parent-pom` 25.104.3, whose coveralls plugin now resolves its `jakarta.xml.bind-api` dependency
 
 ### Fixed
 - Draining `stream_buffer` now always starts from the stream's committed position in `stream_status`, not from the

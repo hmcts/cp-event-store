@@ -4,6 +4,12 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
 ### [Unreleased]
+### Fixed
+- Event listeners no longer lose viewstore updates when two JMS deliveries take turns draining the same stream: updated
+  to framework 17.104.2, whose `EntityManagerFlushInterceptor` clears the request-scoped EntityManager after every
+  event ([PEG-3778](https://hmcts.atlassian.net/browse/PEG-3778))
+- Added `StaleEntityManagerInterleavedDrainIT`, which makes two deliveries take turns on one stream and checks that the
+  second delivery's change to the viewstore row is kept
 
 ### [17.104.4] - 2026-12-14
 ### Fixed

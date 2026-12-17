@@ -4,6 +4,8 @@ on [Keep a CHANGELOG](http://keepachangelog.com/). This project adheres to
 [Semantic Versioning](http://semver.org/).
 
 ### [Unreleased]
+
+### [17.104.5] - 2026-12-17
 ### Fixed
 - Event listeners no longer lose viewstore updates when two JMS deliveries take turns draining the same stream: updated
   to framework 17.104.2, whose `EntityManagerFlushInterceptor` clears the request-scoped EntityManager after every
